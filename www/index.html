@@ -353,6 +353,11 @@ cfr.oninput=()=>{ST.cf=+cfr.value;save();syncCf()};
 $('#swGap').onclick=()=>{ST.gap=!ST.gap;save();syncCf()};
 $('#swSkip').onclick=()=>{ST.cfSkip=!ST.cfSkip;save();syncCf()};
 syncEQ();syncCf();markLook();applyLook();
+/* вызывается из Android, когда аудиофайл открыт через «Открыть с помощью» */
+window.volnaOpen=async(name,path)=>{try{const r=await fetch(window.Capacitor.convertFileSrc(path));const b=await r.blob();
+const ex=tracks.find(t=>!t.demo&&t.blob.size===b.size);
+if(ex)play(tracks.indexOf(ex));else{const n=tracks.length;await add([new File([b],name,{type:b.type||'audio/mpeg'})]);if(tracks.length>n)play(tracks.length-1);else return}
+openF()}catch(e){toast('Не удалось открыть файл')}};
 
 /* запуск */
 (async()=>{const saved=(await tx('readonly',s=>s.getAll()))||[];tracks=[...DEMO,...saved];tracks.forEach(t=>t.h=hue(t.title+t.artist));render();split($('#logo'),'Волна');
