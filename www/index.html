@@ -84,6 +84,16 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
 .ctl .tg.on{color:var(--acc)}
 #rp.one{position:relative}
 #rp.one::after{content:'1';position:absolute;right:11px;top:9px;font-size:11px;font-weight:700}
+#lyr{display:none;position:relative;margin:6px 0 0;height:min(44vh,400px);overflow:auto;scrollbar-width:none;padding:24vh 0;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+#lyr::-webkit-scrollbar{display:none}
+.ly #art{display:none}
+.ly #lyr{display:block;animation:fade .7s cubic-bezier(.2,.9,.2,1) both}
+.ll{font:500 clamp(20px,5.4vw,26px)/1.3 'Onest',sans-serif;padding:7px 0;opacity:.3;filter:blur(1.2px);transform-origin:left center;transition:opacity .5s,filter .5s,transform .5s cubic-bezier(.2,.9,.2,1);cursor:pointer}
+.ll.past{opacity:.5}
+.ll.on{opacity:1;filter:none;transform:scale(1.05)}
+.plain{white-space:pre-wrap;font-size:17px;line-height:1.7;opacity:.9;padding:0}
+#lb[hidden]{display:block;visibility:hidden}
+#lb.on{color:var(--acc)}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translate(-50%,-150%);padding:11px 18px;border-radius:99px;background:var(--ink);color:var(--bg);z-index:30;transition:transform .5s cubic-bezier(.2,.9,.2,1);font-size:14px;white-space:nowrap}
 .toast.on{transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
@@ -98,8 +108,9 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
 </div>
 <div id="mini"><div class="mbox" id="mbox"><div class="th" id="mth"></div><div style="min-width:0"><div class="rt" id="mt"></div><div class="ra" id="ma"></div></div><button id="mp" aria-label="Пауза"></button><button id="mn" aria-label="Следующий"></button><div class="mbar"></div></div></div>
 <section id="full" aria-label="Сейчас играет"><div class="fin">
-  <div class="ftop"><button id="close" aria-label="Свернуть"></button><span>Сейчас играет</span><i></i></div>
+  <div class="ftop"><button id="close" aria-label="Свернуть"></button><span>Сейчас играет</span><button id="lb" aria-label="Текст песни" hidden></button></div>
   <div id="art"><div class="face" id="face"></div></div>
+  <div id="lyr"></div>
   <h2 id="ft"></h2><p id="fa"></p>
   <div class="seek"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="tm"><span id="t1">0:00</span><span id="t2">0:00</span></div></div>
   <div class="ctl"><button class="tg" id="sh" aria-label="Перемешать"></button><button id="pv" aria-label="Предыдущий"></button><button class="big" id="pp" aria-label="Играть"></button><button id="nx" aria-label="Следующий"></button><button class="tg" id="rp" aria-label="Повтор"></button></div>
@@ -183,6 +194,30 @@ $('#mbox').onclick=openF;$('#close').onclick=closeF;
 let ty=null;full.addEventListener('touchstart',e=>{ty=e.touches[0].clientY},{passive:true});
 full.addEventListener('touchend',e=>{if(ty!==null&&e.changedTouches[0].clientY-ty>110&&!e.target.closest('.seek'))closeF();ty=null});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeF();if(e.code==='Space'&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();toggle()}});
+
+/* тексты песен: ищутся сами, когда трек начинает играть */
+const LY={lines:null,i:-1,on:true},lyr=$('#lyr'),lb=$('#lb');lb.innerHTML=S('M4 6h16M4 12h10M4 18h13');
+function lyReset(){LY.lines=null;LY.i=-1;lyr.innerHTML='';lb.hidden=true;full.classList.remove('ly');lb.classList.toggle('on',LY.on)}
+function lyShow(){const on=LY.on&&!lb.hidden;full.classList.toggle('ly',on);lb.classList.toggle('on',LY.on);if(on)requestAnimationFrame(()=>lySync(true))}
+const parseLrc=s=>{const o=[];s.split('\n').forEach(l=>{const tx=l.replace(/\[[^\]]*\]/g,'').trim();[...l.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].forEach(m=>o.push({t:+m[1]*60+ +m[2],s:tx}))});return o.filter(x=>x.s).sort((a,b)=>a.t-b.t)};
+async function findLy(t){const key='volna-ly:'+t.id;try{const c=localStorage.getItem(key);if(c)return JSON.parse(c)}catch(e){}
+if(t.demo)return null;const un=t.artist==='Неизвестный исполнитель',d=audio.duration||0;
+for(const q of [un?t.title:t.artist+' '+t.title,t.title]){const r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(q));if(!r.ok)continue;
+const a=(await r.json()).filter(x=>x.syncedLyrics||x.plainLyrics);if(!a.length)continue;
+a.sort((x,y)=>Math.abs((x.duration||0)-d)-Math.abs((y.duration||0)-d));
+const b=a.find(x=>x.syncedLyrics&&Math.abs((x.duration||0)-d)<4)||a[0],v={s:b.syncedLyrics||'',p:b.plainLyrics||''};
+try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}return v}return null}
+async function loadLy(){const t=tracks[cur];if(!t)return;let v=null;try{v=await findLy(t)}catch(e){}
+if(tracks[cur]!==t||!v)return;const L=v.s?parseLrc(v.s):[];
+if(L.length){LY.lines=L;lyr.innerHTML=L.map((x,i)=>`<div class="ll" data-i="${i}">${esc(x.s)}</div>`).join('')}
+else if(v.p){LY.lines=null;lyr.innerHTML=`<div class="plain">${esc(v.p)}</div>`}else return;
+lb.hidden=false;lyShow()}
+function lySync(force){const L=LY.lines;if(!L)return;const c=audio.currentTime+.25;let i=-1;for(let k=0;k<L.length;k++){if(L[k].t<=c)i=k;else break}
+if(i===LY.i&&!force)return;LY.i=i;[...lyr.children].forEach((e,k)=>{e.classList.toggle('on',k===i);e.classList.toggle('past',k<i)});
+const e=lyr.children[i];if(e)lyr.scrollTo({top:e.offsetTop-lyr.clientHeight/2+e.offsetHeight/2,behavior:'smooth'})}
+audio.addEventListener('loadstart',lyReset);audio.addEventListener('loadedmetadata',loadLy);audio.addEventListener('timeupdate',()=>lySync());
+lb.onclick=()=>{LY.on=!LY.on;lyShow()};
+lyr.addEventListener('click',e=>{const l=e.target.closest('.ll');if(l&&LY.lines)audio.currentTime=LY.lines[+l.dataset.i].t});
 
 /* добавление и удаление */
 async function add(files){let n=0;for(const f of files){if(!/^audio\//.test(f.type)&&!/\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(f.name))continue;
