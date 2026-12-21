@@ -6,6 +6,7 @@ const manifest = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml
 if (!fs.existsSync(manifest)) process.exit(0);
 
 let m = fs.readFileSync(manifest, 'utf8');
+
 if (!m.includes('volna-player-filters')) {
   const filters = `
             <!-- volna-player-filters -->
@@ -25,10 +26,25 @@ if (!m.includes('volna-player-filters')) {
             </intent-filter>
 `;
   m = m.replace('</activity>', filters + '        </activity>');
-  fs.writeFileSync(manifest, m);
 }
+
+if (!m.includes('volna-player-service')) {
+  const perms = `    <!-- volna-player-service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+`;
+  const service = `        <service android:name=".PlayerService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+`;
+  m = m.replace('<application', perms + '    <application');
+  m = m.replace('</application>', service + '    </application>');
+}
+fs.writeFileSync(manifest, m);
 
 const dir = path.join('android', 'app', 'src', 'main', 'java', 'app', 'volna', 'player');
 fs.mkdirSync(dir, { recursive: true });
-fs.copyFileSync(path.join('native', 'MainActivity.java'), path.join(dir, 'MainActivity.java'));
+for (const f of fs.readdirSync('native')) {
+  if (f.endsWith('.java')) fs.copyFileSync(path.join('native', f), path.join(dir, f));
+}
 console.log('Android player patch applied');
