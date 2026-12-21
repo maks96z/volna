@@ -1,0 +1,28 @@
+{
+  "name": "volna-desktop",
+  "productName": "Волна",
+  "version": "1.0.0",
+  "description": "Волна — музыкальный плеер",
+  "author": "Волна",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.volna.player",
+    "productName": "Волна",
+    "artifactName": "Volna-${version}-${os}-${arch}.${ext}",
+    "files": ["main.js", "preload.js", "www/**/*"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false },
+    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Audio" },
+    "mac": { "target": ["dmg"], "icon": "build/icon.png", "category": "public.app-category.music", "identity": null }
+  }
+}
