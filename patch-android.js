@@ -48,24 +48,11 @@ for (const f of fs.readdirSync('native')) {
   if (f.endsWith('.java')) fs.copyFileSync(path.join('native', f), path.join(dir, f));
 }
 
-// Постоянный ключ подписи: без него каждая сборка подписывается новым ключом,
+// Постоянный ключ подписи. Без него каждая сборка подписывается новым ключом,
 // Android не даёт обновить приложение поверх старого, и данные пропадают.
-const gradle = path.join('android', 'app', 'build.gradle');
-if (fs.existsSync(gradle)) {
-  fs.copyFileSync(path.join('native', 'debug.keystore'), path.join('android', 'app', 'debug.keystore'));
-  let g = fs.readFileSync(gradle, 'utf8');
-  if (!g.includes('volna-signing')) {
-    g = g.replace(/^android \{/m, `android {
-    // volna-signing
-    signingConfigs {
-        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-    }`);
-    fs.writeFileSync(gradle, g);
-  }
-}
+// Gradle берёт ключ debug-сборки из ~/.android/debug.keystore (пароль android).
+const os = require('os');
+const androidHome = path.join(os.homedir(), '.android');
+fs.mkdirSync(androidHome, { recursive: true });
+fs.copyFileSync(path.join('native', 'debug.keystore'), path.join(androidHome, 'debug.keystore'));
 console.log('Android player patch applied');
