@@ -48,6 +48,40 @@ for (const f of fs.readdirSync('native')) {
   if (f.endsWith('.java')) fs.copyFileSync(path.join('native', f), path.join(dir, f));
 }
 
+// Иконка приложения и экран загрузки (картинки лежат в native/).
+const res = path.join('android', 'app', 'src', 'main', 'res');
+const customRes = path.join('native', 'res');
+if (fs.existsSync(customRes) && fs.existsSync(res)) {
+  // Адаптивную иконку по умолчанию убираем, чтобы система взяла наши PNG.
+  fs.rmSync(path.join(res, 'mipmap-anydpi-v26'), { recursive: true, force: true });
+  for (const d of fs.readdirSync(customRes)) {
+    const target = path.join(res, d);
+    fs.mkdirSync(target, { recursive: true });
+    for (const f of fs.readdirSync(path.join(customRes, d))) {
+      fs.copyFileSync(path.join(customRes, d, f), path.join(target, f));
+    }
+  }
+  // Экран загрузки: подменяем все варианты drawable*/splash.png.
+  for (const d of fs.readdirSync(res)) {
+    if (!d.startsWith('drawable')) continue;
+    const dst = path.join(res, d, 'splash.png');
+    if (!fs.existsSync(dst)) continue;
+    fs.copyFileSync(path.join('native', d.includes('land') ? 'splash-land.png' : 'splash-port.png'), dst);
+  }
+  // Android 12+: цвет фона системной заставки в тон картинке.
+  const styles = path.join(res, 'values', 'styles.xml');
+  if (fs.existsSync(styles)) {
+    let s = fs.readFileSync(styles, 'utf8');
+    if (!s.includes('windowSplashScreenBackground')) {
+      s = s.replace(
+        /(<style name="AppTheme\.NoActionBarLaunch"[^>]*>)/,
+        '$1\n        <item name="windowSplashScreenBackground">#060336</item>'
+      );
+      fs.writeFileSync(styles, s);
+    }
+  }
+}
+
 // Постоянный ключ подписи. Без него каждая сборка подписывается новым ключом,
 // Android не даёт обновить приложение поверх старого, и данные пропадают.
 // Gradle берёт ключ debug-сборки из ~/.android/debug.keystore (пароль android).
