@@ -358,6 +358,12 @@ window.volnaOpen=async(name,path)=>{try{const r=await fetch(window.Capacitor.con
 const ex=tracks.find(t=>!t.demo&&t.blob.size===b.size);
 if(ex)play(tracks.indexOf(ex));else{const n=tracks.length;await add([new File([b],name,{type:b.type||'audio/mpeg'})]);if(tracks.length>n)play(tracks.length-1);else return}
 openF()}catch(e){toast('Не удалось открыть файл')}};
+/* уведомление с кнопками в шторке и на экране блокировки (Android) */
+let nTm=0;
+function syncNative(){clearTimeout(nTm);nTm=setTimeout(()=>{const N=window.VolnaNative,t=tracks[cur];if(!N||!t)return;
+try{N.update(t.title,t.artist,!audio.paused,Math.round((audio.currentTime||0)*1000),Math.round((isFinite(audio.duration)?audio.duration:0)*1000),Math.round(t.h))}catch(e){}},120)}
+['play','pause','loadedmetadata','seeked'].forEach(ev=>audio.addEventListener(ev,syncNative));
+window.volnaCmd=c=>{if(c==='play')audio.play();else if(c==='pause')audio.pause();else if(c==='next')next(1);else if(c==='prev')$('#pv').onclick();else if(c.startsWith('seek:'))audio.currentTime=(+c.slice(5))/1000};
 
 /* запуск */
 (async()=>{const saved=(await tx('readonly',s=>s.getAll()))||[];tracks=[...DEMO,...saved];tracks.forEach(t=>t.h=hue(t.title+t.artist));render();split($('#logo'),'Волна');
